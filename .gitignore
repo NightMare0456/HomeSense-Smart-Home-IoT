@@ -1,0 +1,15 @@
+# Private configuration
+config.py
+secrets.py
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/

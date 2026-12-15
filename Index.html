@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <meta name="description" content="HomeSense smart home environment and device monitoring dashboard.">
+  <title>HomeSense | Smart Home Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f5f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8faff;
+      --ink: #17243b;
+      --muted: #718096;
+      --line: #e7ecf3;
+      --blue: #3978e8;
+      --blue-soft: #edf3ff;
+      --cyan: #168eae;
+      --green: #168a68;
+      --green-soft: #eaf7f1;
+      --orange: #c77a13;
+      --orange-soft: #fff5e6;
+      --red: #cf4c5b;
+      --red-soft: #fff0f1;
+      --shadow: 0 8px 28px rgba(31, 55, 90, .055);
+      --radius: 17px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; }
+    .topbar {
+      background: rgba(255,255,255,.96);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(12px);
+    }
+    .topbar-inner, main {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+    .topbar-inner {
+      min-height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 43px; height: 43px; border-radius: 13px;
+      display: grid; place-items: center;
+      color: #fff; font-size: 23px; font-weight: 800;
+      background: linear-gradient(145deg, #3978e8, #38a9bd);
+      box-shadow: 0 5px 14px rgba(57,120,232,.2);
+    }
+    .brand-name { font-size: 1.08rem; font-weight: 850; letter-spacing: -.035em; }
+    .brand-caption { color: var(--muted); font-size: .76rem; margin-top: 2px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .connection {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--line); border-radius: 999px;
+      padding: 8px 12px; background: #fff;
+      color: #52627a; font-size: .79rem; font-weight: 700;
+      white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #d99a3b; }
+    .dot.online { background: #18a879; box-shadow: 0 0 0 3px rgba(24,168,121,.13); }
+    .dot.offline { background: var(--red); }
+    .refresh-btn {
+      border: 0; border-radius: 10px; padding: 10px 15px;
+      color: #fff; background: var(--blue); font-size: .82rem;
+      font-weight: 750; cursor: pointer;
+      box-shadow: 0 4px 11px rgba(57,120,232,.2);
+      transition: transform .15s ease, background .15s ease;
+    }
+    .refresh-btn:hover { background: #2867d6; transform: translateY(-1px); }
+    .refresh-btn:disabled { opacity: .65; cursor: wait; transform: none; }
+    main { padding: 32px 0 28px; }
+    .welcome {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 18px; flex-wrap: wrap; margin-bottom: 25px;
+    }
+    .eyebrow {
+      color: var(--blue); font-size: .7rem; font-weight: 850;
+      letter-spacing: .14em; text-transform: uppercase;
+    }
+    h1 { margin: 7px 0 6px; font-size: clamp(1.7rem, 3vw, 2.25rem); letter-spacing: -.055em; }
+    .welcome p { margin: 0; color: var(--muted); font-size: .92rem; }
+    .channel-tag {
+      padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: #fff; color: #64748b; font-size: .78rem;
+    }
+    .channel-tag strong { color: var(--ink); }
+    .section-heading {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin: 25px 0 13px;
+    }
+    .section-heading h2 { margin: 0; font-size: .96rem; letter-spacing: -.015em; }
+    .section-hint { color: var(--muted); font-size: .75rem; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .metric { padding: 18px 19px; position: relative; overflow: hidden; }
+    .metric::after {
+      content: ""; position: absolute; width: 95px; height: 95px;
+      border-radius: 50%; right: -34px; top: -40px; background: var(--tint);
+    }
+    .metric-head {
+      display: flex; align-items: center; gap: 9px;
+      color: #5e6e85; font-size: .82rem; font-weight: 750;
+      position: relative; z-index: 1;
+    }
+    .metric-icon {
+      width: 33px; height: 33px; border-radius: 10px;
+      display: grid; place-items: center; background: var(--tint); font-size: 17px;
+    }
+    .metric-value {
+      margin: 15px 0 3px; font-size: clamp(1.8rem, 3vw, 2.45rem);
+      line-height: 1.08; font-weight: 850; letter-spacing: -.065em;
+      position: relative; z-index: 1; overflow-wrap: anywhere;
+    }
+    .metric-value small {
+      font-size: .92rem; font-weight: 650; color: #8491a5;
+      letter-spacing: 0; margin-left: 4px;
+    }
+    .metric-foot { color: var(--muted); font-size: .73rem; position: relative; z-index: 1; }
+    .temperature { --tint: #fff0ed; }
+    .humidity { --tint: #eaf5ff; }
+    .alert-metric { --tint: #fff5e6; }
+    .motor { --tint: #f0edff; }
+    .fan { --tint: #eaf7f1; }
+    .metric-state { font-size: 1.65rem; letter-spacing: -.035em; }
+    .status-card {
+      margin-top: 16px; padding: 16px 19px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+    .status-left { display: flex; align-items: center; gap: 12px; }
+    .status-icon {
+      width: 39px; height: 39px; border-radius: 12px;
+      display: grid; place-items: center; color: var(--green);
+      background: var(--green-soft); font-size: 18px; font-weight: 850;
+    }
+    .status-title { font-size: .88rem; font-weight: 820; }
+    .status-detail { color: var(--muted); font-size: .76rem; margin-top: 3px; }
+    .status-card.warning .status-icon { background: var(--orange-soft); color: var(--orange); }
+    .status-card.error .status-icon { background: var(--red-soft); color: var(--red); }
+    .updated { color: var(--muted); font-size: .75rem; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .chart-card { padding: 18px 19px 15px; }
+    .chart-title { margin: 0 0 4px; font-size: .88rem; font-weight: 820; }
+    .chart-subtitle { margin: 0 0 13px; color: var(--muted); font-size: .74rem; }
+    .chart-wrap { height: 225px; position: relative; }
+    .empty-chart {
+      height: 100%; display: grid; place-items: center;
+      color: #98a3b3; font-size: .8rem; text-align: center;
+      border: 1px dashed var(--line); border-radius: 10px;
+    }
+    .footer {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; margin-top: 19px;
+      color: #8290a4; font-size: .74rem;
+    }
+    .footer a { color: var(--blue); text-decoration: none; font-weight: 750; }
+    .footer a:hover { text-decoration: underline; }
+    .notice {
+      display: none; margin-top: 14px; padding: 11px 13px;
+      border-radius: 10px; background: var(--red-soft);
+      color: #a43c49; font-size: .8rem;
+    }
+    .notice.show { display: block; }
+    @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 680px) {
+      .topbar-inner, main { width: calc(100% - 26px); }
+      .topbar-inner { min-height: 67px; }
+      .charts { grid-template-columns: 1fr; }
+      .chart-wrap { height: 215px; }
+      .welcome { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 420px) {
+      .brand-caption { display: none; }
+      .top-actions { gap: 6px; }
+      .connection { font-size: .7rem; padding: 7px 9px; }
+      .refresh-btn { padding: 9px 11px; font-size: .76rem; }
+      .metric { padding: 15px; }
+      .metric-head { font-size: .75rem; }
+      .metric-value { font-size: 1.8rem; }
+      .section-hint { font-size: .68rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">⌂</div>
+        <div>
+          <div class="brand-name">HomeSense</div>
+          <div class="brand-caption">Smart Home Environment &amp; Device Monitor</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="connection" role="status" aria-live="polite">
+          <span class="dot" id="connectionDot"></span>
+          <span id="connectionText">Connecting to ThingSpeak</span>
+        </div>
+        <button class="refresh-btn" id="refreshBtn" type="button">↻ &nbsp;Refresh data</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <div>
+        <div class="eyebrow">Live system overview</div>
+        <h1>Your home, at a glance.</h1>
+        <p>Real-time environment readings and device activity collected by your ESP32.</p>
+      </div>
+      <div class="channel-tag">ThingSpeak channel&nbsp; <strong id="channelLabel">3620052</strong></div>
+    </section>
+
+    <div class="section-heading">
+      <h2>Current measurements</h2>
+      <span class="section-hint">Latest available sensor values</span>
+    </div>
+    <section class="grid" aria-label="Current measurements">
+      <article class="card metric temperature">
+        <div class="metric-head"><span class="metric-icon">🌡️</span> Temperature</div>
+        <div class="metric-value" id="temperatureValue">--<small>°C</small></div>
+        <div class="metric-foot" id="temperatureNote">Waiting for sensor data</div>
+      </article>
+      <article class="card metric humidity">
+        <div class="metric-head"><span class="metric-icon">💧</span> Relative humidity</div>
+        <div class="metric-value" id="humidityValue">--<small>%</small></div>
+        <div class="metric-foot" id="humidityNote">Waiting for sensor data</div>
+      </article>
+      <article class="card metric alert-metric">
+        <div class="metric-head"><span class="metric-icon">⚠️</span> Alert status</div>
+        <div class="metric-value metric-state" id="alertValue">--</div>
+        <div class="metric-foot" id="alertNote">Waiting for alert data</div>
+      </article>
+      <article class="card metric motor">
+        <div class="metric-head"><span class="metric-icon">⚙️</span> Motor speed</div>
+        <div class="metric-value" id="motorValue">--</div>
+        <div class="metric-foot" id="motorNote">Waiting for motor data</div>
+      </article>
+      <article class="card metric fan">
+        <div class="metric-head"><span class="metric-icon">🌀</span> Fan status</div>
+        <div class="metric-value metric-state" id="fanValue">--</div>
+        <div class="metric-foot" id="fanNote">Waiting for fan data</div>
+      </article>
+    </section>
+
+    <section class="card status-card" id="statusCard" aria-live="polite">
+      <div class="status-left">
+        <div class="status-icon" id="statusIcon">✓</div>
+        <div>
+          <div class="status-title" id="statusTitle">Checking your environment…</div>
+          <div class="status-detail" id="statusDetail">Waiting for the latest ESP32 data from ThingSpeak.</div>
+        </div>
+      </div>
+      <div class="updated">Last sensor update: <strong id="lastUpdated">--</strong></div>
+    </section>
+    <div class="notice" id="errorNotice" role="alert"></div>
+
+    <div class="section-heading">
+      <h2>Historical performance</h2>
+      <span class="section-hint">Latest 20 channel entries</span>
+    </div>
+    <section class="charts" aria-label="Historical performance charts">
+      <article class="card chart-card">
+        <h3 class="chart-title">Temperature trend</h3>
+        <p class="chart-subtitle">Room temperature over time</p>
+        <div class="chart-wrap"><canvas id="temperatureChart" aria-label="Temperature history chart"></canvas></div>
+      </article>
+      <article class="card chart-card">
+        <h3 class="chart-title">Humidity trend</h3>
+        <p class="chart-subtitle">Relative humidity over time</p>
+        <div class="chart-wrap"><canvas id="humidityChart" aria-label="Humidity history chart"></canvas></div>
+      </article>
+      <article class="card chart-card">
+        <h3 class="chart-title">Alert history</h3>
+        <p class="chart-subtitle">Alert code: 0 = Normal, 1 = Warning, 2 = Critical</p>
+        <div class="chart-wrap"><canvas id="alertChart" aria-label="Alert history chart"></canvas></div>
+      </article>
+      <article class="card chart-card">
+        <h3 class="chart-title">Motor activity</h3>
+        <p class="chart-subtitle">Motor speed values reported by the ESP32</p>
+        <div class="chart-wrap"><canvas id="motorChart" aria-label="Motor speed history chart"></canvas></div>
+      </article>
+      <article class="card chart-card">
+        <h3 class="chart-title">Fan activity</h3>
+        <p class="chart-subtitle">Fan state: 0 = OFF, 1 = ON</p>
+        <div class="chart-wrap"><canvas id="fanChart" aria-label="Fan activity chart"></canvas></div>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <span id="footerMessage">Dashboard refreshes automatically every 20 seconds.</span>
+      <span>Data source: <a href="https://thingspeak.com/channels/3620052" target="_blank" rel="noopener noreferrer">ThingSpeak channel</a></span>
+    </footer>
+  </main>
+
+  <script>
+    // This dashboard uses the public channel READ endpoint. Never put a Write API Key here.
+    const CHANNEL_ID = "3620052";
+    const RESULTS = 20;
+    const REFRESH_INTERVAL = 20000;
+    const API_URL = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=${RESULTS}`;
+    const byId = id => document.getElementById(id);
+    let isRefreshing = false;
+    let lastSuccessfulUpdate = null;
+
+    const chartColors = {
+      temperature: "#e56b5d",
+      humidity: "#3988d9",
+      alert: "#d18a25",
+      motor: "#7865c8",
+      fan: "#159b72"
+    };
+
+    function createChart(canvasId, label, color, unit, options = {}) {
+      const canvas = byId(canvasId);
+      if (!canvas || typeof Chart === "undefined") return null;
+      return new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [{
+            label,
+            data: [],
+            borderColor: color,
+            backgroundColor: color + "18",
+            borderWidth: 2.3,
+            pointRadius: 2.5,
+            pointHoverRadius: 5,
+            pointBackgroundColor: color,
+            pointBorderWidth: 0,
+            fill: true,
+            tension: .3,
+            spanGaps: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 350 },
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#17243b",
+              padding: 11,
+              displayColors: false,
+              callbacks: {
+                label: context => `${label}: ${context.parsed.y ?? "--"}${unit ? " " + unit : ""}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: "#8794a7", maxTicksLimit: 6, maxRotation: 0, font: { size: 10 } },
+              border: { display: false }
+            },
+            y: {
+              beginAtZero: options.beginAtZero ?? false,
+              suggestedMin: options.suggestedMin,
+              suggestedMax: options.suggestedMax,
+              grid: { color: "#edf1f6" },
+              ticks: { color: "#8794a7", font: { size: 10 }, precision: 0 },
+              border: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    const charts = {
+      temperature: createChart("temperatureChart", "Temperature", chartColors.temperature, "°C"),
+      humidity: createChart("humidityChart", "Humidity", chartColors.humidity, "%"),
+      alert: createChart("alertChart", "Alert code", chartColors.alert, "", { beginAtZero: true, suggestedMax: 2 }),
+      motor: createChart("motorChart", "Motor speed", chartColors.motor, "", { beginAtZero: true }),
+      fan: createChart("fanChart", "Fan state", chartColors.fan, "", { beginAtZero: true, suggestedMax: 1 })
+    };
+
+    function setConnection(state, message) {
+      const dot = byId("connectionDot");
+      dot.classList.toggle("online", state === "online");
+      dot.classList.toggle("offline", state === "offline");
+      byId("connectionText").textContent = message;
+    }
+
+    function setSystemStatus(level, title, detail) {
+      const card = byId("statusCard");
+      card.classList.remove("warning", "error");
+      if (level === "warning" || level === "error") card.classList.add(level);
+      byId("statusIcon").textContent = level === "normal" ? "✓" : level === "warning" ? "!" : "×";
+      byId("statusTitle").textContent = title;
+      byId("statusDetail").textContent = detail;
+    }
+
+    function numericValue(value) {
+      if (value === null || value === undefined || String(value).trim() === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function formatTime(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "Unknown time";
+      return date.toLocaleString([], {
+        day: "2-digit", month: "short",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+    }
+
+    function setMetric(id, value, unit = "", decimals = 0) {
+      byId(id).innerHTML = value === null
+        ? `--${unit ? `<small>${unit}</small>` : ""}`
+        : `${decimals ? value.toFixed(decimals) : value}${unit ? `<small>${unit}</small>` : ""}`;
+    }
+
+    function alertLabel(code) {
+      if (code === 0) return "Normal";
+      if (code === 1) return "Warning";
+      if (code === 2) return "Critical";
+      return `Code ${code}`;
+    }
+
+    function fanLabel(value) {
+      if (value === 0) return "OFF";
+      if (value === 1) return "ON";
+      return `State ${value}`;
+    }
+
+    function updateCharts(feeds) {
+      const labels = feeds.map(feed => {
+        const date = new Date(feed.created_at);
+        return Number.isNaN(date.getTime()) ? "" :
+          date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      });
+      const fieldMap = [
+        ["temperature", "field1"],
+        ["humidity", "field2"],
+        ["alert", "field3"],
+        ["motor", "field4"],
+        ["fan", "field5"]
+      ];
+
+      fieldMap.forEach(([key, field]) => {
+        const chart = charts[key];
+        if (!chart) return;
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = feeds.map(feed => numericValue(feed[field]));
+        chart.update("none");
+      });
+    }
+
+    function updateCurrentReadings(latest) {
+      const temperature = numericValue(latest.field1);
+      const humidity = numericValue(latest.field2);
+      const alertCode = numericValue(latest.field3);
+      const motorSpeed = numericValue(latest.field4);
+      const fanState = numericValue(latest.field5);
+
+      setMetric("temperatureValue", temperature, "°C", 1);
+      setMetric("humidityValue", humidity, "%", 1);
+      setMetric("motorValue", motorSpeed);
+      byId("temperatureNote").textContent = temperature === null ? "No temperature value in latest entry" : "Latest DHT22 sensor reading";
+      byId("humidityNote").textContent = humidity === null ? "No humidity value in latest entry" : "Latest DHT22 sensor reading";
+      byId("motorNote").textContent = motorSpeed === null ? "No motor value in latest entry" : "Latest reported motor speed";
+
+      byId("alertValue").textContent = alertCode === null ? "--" : alertLabel(alertCode);
+      byId("alertNote").textContent = alertCode === null ? "No alert value in latest entry" : `Alert code: ${alertCode}`;
+      byId("fanValue").textContent = fanState === null ? "--" : fanLabel(fanState);
+      byId("fanNote").textContent = fanState === null ? "No fan value in latest entry" : `Fan status code: ${fanState}`;
+
+      const alerts = [];
+      if (alertCode === 2) alerts.push("The ESP32 reports a critical alert.");
+      else if (alertCode === 1) alerts.push("The ESP32 reports a warning.");
+      if (temperature !== null && temperature >= 35) alerts.push("Room temperature is at or above 35°C.");
+      if (humidity !== null && humidity >= 70) alerts.push("Humidity is high.");
+      if (humidity !== null && humidity < 30) alerts.push("Humidity is low.");
+
+      if (alertCode === 2) {
+        setSystemStatus("error", "Critical environment alert", alerts.join(" "));
+      } else if (alertCode === 1 || alerts.length) {
+        setSystemStatus("warning", "Attention required", alerts.join(" ") || "The ESP32 has reported a warning.");
+      } else if (alertCode === 0 || (temperature !== null && humidity !== null)) {
+        setSystemStatus("normal", "Environment looks normal", "No active warning is reported by the latest available readings.");
+      } else {
+        setSystemStatus("warning", "Partial sensor data", "The channel has data, but not enough information to determine the environment status.");
+      }
+
+      byId("lastUpdated").textContent = formatTime(latest.created_at);
+    }
+
+    async function refreshDashboard() {
+      if (isRefreshing) return;
+      isRefreshing = true;
+      const button = byId("refreshBtn");
+      button.disabled = true;
+      button.textContent = "Refreshing…";
+      byId("footerMessage").textContent = "Retrieving the latest ESP32 readings…";
+      byId("errorNotice").classList.remove("show");
+
+      try {
+        const response = await fetch(API_URL, { cache: "no-store" });
+        if (!response.ok) throw new Error(`ThingSpeak returned HTTP ${response.status}`);
+        const result = await response.json();
+        const feeds = (result.feeds || []).filter(feed => feed && feed.created_at);
+        if (!feeds.length) throw new Error("No channel entries were returned. Check that your ThingSpeak channel contains data.");
+
+        const latest = feeds[feeds.length - 1];
+        updateCurrentReadings(latest);
+        updateCharts(feeds);
+        setConnection("online", "Connected to ThingSpeak");
+        lastSuccessfulUpdate = new Date();
+        byId("footerMessage").textContent =
+          `Last dashboard sync: ${lastSuccessfulUpdate.toLocaleTimeString()} · ${feeds.length} entries loaded · auto-refresh every 20 seconds.`;
+      } catch (error) {
+        setConnection("offline", "Connection unavailable");
+        setSystemStatus("error", "Unable to retrieve live data", error.message);
+        byId("errorNotice").textContent =
+          `${error.message} Make sure the ThingSpeak channel is public or configure a read-only API key in this page.`;
+        byId("errorNotice").classList.add("show");
+        byId("footerMessage").textContent = lastSuccessfulUpdate
+          ? `Showing the last successful data sync from ${lastSuccessfulUpdate.toLocaleTimeString()}. Press Refresh to retry.`
+          : "No successful data sync yet. Press Refresh to try again.";
+      } finally {
+        isRefreshing = false;
+        button.disabled = false;
+        button.textContent = "↻  Refresh data";
+      }
+    }
+
+    byId("refreshBtn").addEventListener("click", refreshDashboard);
+    refreshDashboard();
+    window.setInterval(refreshDashboard, REFRESH_INTERVAL);
+  </script>
+</body>
+</html>
